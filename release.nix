@@ -25,6 +25,7 @@ in {
     target-isns
     ipdeny-zones
     ifupdown2
+    bridge-utils
     slurm-spank-x11
     slurm-spank-stunnel
     slurm-spank-pyxis

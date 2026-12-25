@@ -16,6 +16,9 @@ in {
 
   ifupdown2 = callPackage ./pkgs/ifupdown2/package.nix {};
 
+  # needed for ifupdown2
+  bridge-utils = callPackage ./pkgs/bridge-utils/package.nix {};
+
   formats = pkgs.formats // {
     keyValueCustom = import ./pkgs/formater { inherit pkgs lib; };
   };
