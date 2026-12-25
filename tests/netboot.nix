@@ -6,17 +6,36 @@ let
   # Boot server IP
   ipServer = "192.168.1.1";
 
+  # Diskless client, which can only boot from the network
+  clientBase = {
+    virtualisation = {
+      # UEFI boot needs room for two copies of the > 1.5 GiB initrd (iPXE + EFI stub)
+      memorySize = 8192;
+      # Boot via firmware, but do not build a system disk image
+      # (useBootLoader = true would require one).
+      directBoot.enable = false;
+      diskImage = null;
+      mountHostNixStore = false;
+      qemu.options = [
+        # accelerate test by booting directly from network device
+        "-device virtio-net-pci,netdev=vlan2,mac=52:54:00:12:02:01,bootindex=1"
+        "-netdev vde,id=vlan2,sock=\"$QEMU_VDE_SOCKET_1\""
+      ];
+    };
+  };
+
   makeTest = type: client: handleTest ({
     name = "${type} boot";
 
     nodes = {
-      inherit client;
+      client.imports = [ clientBase client ];
 
       bootServer = { pkgs, modulesPath, config, nodes, ... } :
       {
         imports = [ ../modules/kea.nix ];
 
         virtualisation.memorySize = 2048;
+        virtualisation.diskSize = 4096; # the netboot initrd alone is > 1.5 GiB
 
         networking.firewall = {
           allowedTCPPorts = [ 80 ];
@@ -78,42 +97,20 @@ let
 in {
   pxeBiosBoot = makeTest "pxe-bios" {
     virtualisation = {
-      memorySize = 4096;
       useEFIBoot = false;
-      useBootLoader = true;
-      qemu.drives = lib.mkVMOverride [];
-      qemu.options = [
-        # accelerate test by booting directly from network device
-        "-device virtio-net-pci,netdev=vlan2,mac=52:54:00:12:02:01,bootindex=1"
-        "-netdev vde,id=vlan2,sock=\"$QEMU_VDE_SOCKET_1\""
-      ];
     };
   };
 
   pxeUefiBoot = makeTest "pxe-uefi" {
     virtualisation = {
-      memorySize = 4096;
       useEFIBoot = true;
-      useBootLoader = true;
-      qemu.drives = lib.mkVMOverride [];
-      qemu.options = [
-        "-device virtio-net-pci,netdev=vlan2,mac=52:54:00:12:02:01,bootindex=1"
-        "-netdev vde,id=vlan2,sock=\"$QEMU_VDE_SOCKET_1\""
-      ];
     };
   };
 
   httpUefiBoot = makeTest "http-uefi" ({ pkgs, ... } : {
     virtualisation = {
-      memorySize = 4096;
       useEFIBoot = true;
       efi.OVMF = pkgs.OVMF.override { httpSupport = true; };
-      useBootLoader = true;
-      qemu.drives = lib.mkVMOverride [];
-      qemu.options = [
-        "-device virtio-net-pci,netdev=vlan2,mac=52:54:00:12:02:01,bootindex=1"
-        "-netdev vde,id=vlan2,sock=\"$QEMU_VDE_SOCKET_1\""
-      ];
     };
   });
 
@@ -132,17 +129,10 @@ in {
 
     in {
       virtualisation = {
-        memorySize = 4096;
         useEFIBoot = true;
-        useBootLoader = true;
         efi.OVMF = ovmf;
         efi.variables = efiVars;
         efi.keepVariables = false; # otherwise generated vars are dropped.
-        qemu.drives = lib.mkVMOverride [];
-        qemu.options = [
-          "-device virtio-net-pci,netdev=vlan2,mac=52:54:00:12:02:01,bootindex=1"
-          "-netdev vde,id=vlan2,sock=\"$QEMU_VDE_SOCKET_1\""
-        ];
       };
     });
 }
